@@ -22,12 +22,14 @@ public class AlunosController {
     }
     @PostMapping public ResponseEntity<Aluno> cadastrar(@RequestBody Aluno aluno) {
         aluno.setId(null);
+        aluno.setCargaHoraria(0);
         return ResponseEntity.status(HttpStatus.CREATED).body(repository.save(aluno));
     }
     @PutMapping("/{id}") public ResponseEntity<Aluno> atualizar(@PathVariable Long id, @RequestBody Aluno aluno) {
         Optional<Aluno> atual = repository.findById(id);
         if (!atual.isPresent()) return ResponseEntity.notFound().build();
         aluno.setId(id);
+        aluno.setCargaHoraria(atual.get().getCargaHoraria());
         return ResponseEntity.ok(repository.save(aluno));
     }
     @DeleteMapping("/{id}") public ResponseEntity<Void> remover(@PathVariable Long id) {
