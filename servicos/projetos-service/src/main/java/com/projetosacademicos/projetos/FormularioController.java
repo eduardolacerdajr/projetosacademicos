@@ -2,6 +2,7 @@ package com.projetosacademicos.projetos;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -20,15 +21,18 @@ public class FormularioController {
     private final String alunosUrl;
     private final String professoresUrl;
     private final ProjetoRepository projetoRepository;
+    private final AlunoProjetoWebhookPublisher webhookPublisher;
 
     public FormularioController(RestTemplate restTemplate,
             @Value("${alunos.service.url}") String alunosUrl,
             @Value("${professores.service.url}") String professoresUrl,
-            ProjetoRepository projetoRepository) {
+            ProjetoRepository projetoRepository,
+            AlunoProjetoWebhookPublisher webhookPublisher) {
         this.restTemplate = restTemplate;
         this.alunosUrl = alunosUrl;
         this.professoresUrl = professoresUrl;
         this.projetoRepository = projetoRepository;
+        this.webhookPublisher = webhookPublisher;
     }
 
     @GetMapping({"/", "/home"})
@@ -65,14 +69,15 @@ public class FormularioController {
         return "formulario-projeto";
     }
 
-    @PostMapping("/formulario-projeto")
+     @PostMapping("/formulario-projeto")
     public String salvarProjeto(@ModelAttribute Projeto projeto,
             @RequestParam(value = "professorId", required = false) Long professorId,
             @RequestParam(value = "alunosIds", required = false) List<Long> alunosIds,
             Model model) {
         projeto.setProfessorResponsavelId(professorId);
         projeto.setAlunosIds(alunosIds);
-        projetoRepository.save(projeto);
+        Projeto salvo = projetoRepository.save(projeto);
+        webhookPublisher.publicarNovosVinculos(salvo, Collections.<Long>emptyList());
         model.addAttribute("mensagem", "Projeto cadastrado com sucesso!");
         carregarParticipantes(model);
         model.addAttribute("projeto", new Projeto());
