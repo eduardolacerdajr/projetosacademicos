@@ -17,6 +17,7 @@ public class Aluno {
     @Column private String nome;
     @Column private String cpf;
     @Column private String curso;
+    @Column private Integer cargaHoraria = 0;
     @OneToOne(cascade = CascadeType.ALL)
     @JoinColumn(name = "fk_endereco_id")
     private Endereco endereco;
@@ -32,6 +33,8 @@ public class Aluno {
     public void setCpf(String cpf) { this.cpf = cpf; }
     public String getCurso() { return curso; }
     public void setCurso(String curso) { this.curso = curso; }
+    public Integer getCargaHoraria() { return cargaHoraria; }
+    public void setCargaHoraria(Integer cargaHoraria) { this.cargaHoraria = cargaHoraria; }
     public Endereco getEndereco() { return endereco; }
     public void setEndereco(Endereco endereco) { this.endereco = endereco; }
 }
