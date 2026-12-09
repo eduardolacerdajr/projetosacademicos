@@ -49,5 +49,10 @@ public class Projeto {
     public String getPalavraChave3() { return palavraChave3; }
     public void setPalavraChave3(String palavraChave3) { this.palavraChave3 = palavraChave3; }
     public String getUrlDocumento() { return urlDocumento; }
+        public boolean participa(MensagemChat.TipoAutor tipo, Long pessoaId) {
+        if (tipo == null || pessoaId == null) return false;
+        if (tipo == MensagemChat.TipoAutor.PROFESSOR) return pessoaId.equals(professorResponsavelId);
+        return alunosIds.contains(pessoaId);
+    }
     public void setUrlDocumento(String urlDocumento) { this.urlDocumento = urlDocumento; }
 }

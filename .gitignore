@@ -36,3 +36,6 @@ build/
 *.db
 *.db-shm
 *.db-wal
+
+**/startup.out.log
+**/startup.err.log
