@@ -16,9 +16,6 @@ public class ChatController {
         this.repository = repository;
     }
 
-    // Cliente envia para /app/projetos/{id}/chat; todos que assinam o topico do projeto recebem.
-    // O autor vem da sessao (definido no CONNECT), nunca do corpo da mensagem.
-    // Quem nao participa do projeto ja foi barrado pelo ChatChannelInterceptor.
     @MessageMapping("/projetos/{projetoId}/chat")
     @SendTo("/topic/projetos/{projetoId}/chat")
     public MensagemChatSaida enviar(@DestinationVariable Long projetoId, Principal principal,

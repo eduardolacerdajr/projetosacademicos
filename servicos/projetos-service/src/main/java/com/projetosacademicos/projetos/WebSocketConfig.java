@@ -22,23 +22,17 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
-        // Broker em memoria: o servidor publica em /topic/** e os clientes assinam.
         registry.enableSimpleBroker(PREFIXO_TOPICOS);
-        // Mensagens enviadas pelo cliente para /app/** chegam aos metodos @MessageMapping.
         registry.setApplicationDestinationPrefixes(PREFIXO_APLICACAO);
     }
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
-        // WebSocket nativo (sem SockJS). Sem setAllowedOrigins, so a mesma origem
-        // (a propria pagina servida pelo projetos-service) pode conectar.
         registry.addEndpoint(ENDPOINT);
     }
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        // O Spring acrescenta o ImmutableMessageChannelInterceptor depois dos nossos,
-        // por isso ainda e possivel definir o usuario da sessao no CONNECT.
         registration.interceptors(chatChannelInterceptor);
     }
 }

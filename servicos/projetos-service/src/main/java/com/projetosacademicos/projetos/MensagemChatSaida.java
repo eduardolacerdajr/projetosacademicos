@@ -9,7 +9,6 @@ public class MensagemChatSaida {
     private final Long autorId;
     private final String autorNome;
     private final String texto;
-    // ISO-8601 em texto: formato fixo, independente da configuracao do Jackson.
     private final String enviadaEm;
 
     private MensagemChatSaida(MensagemChat mensagem) {

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -13,9 +14,12 @@ import org.springframework.web.bind.annotation.*;
 public class ProjetosController {
     private final ProjetoRepository repository;
     private final AlunoProjetoWebhookPublisher webhookPublisher;
-    public ProjetosController(ProjetoRepository repository, AlunoProjetoWebhookPublisher webhookPublisher) {
+    private final MensagemChatRepository mensagens;
+    public ProjetosController(ProjetoRepository repository, AlunoProjetoWebhookPublisher webhookPublisher,
+            MensagemChatRepository mensagens) {
         this.repository = repository;
         this.webhookPublisher = webhookPublisher;
+        this.mensagens = mensagens;
     }
 
     @GetMapping public List<Projeto> listar() { return repository.findAll(); }
@@ -46,8 +50,11 @@ public class ProjetosController {
         webhookPublisher.publicarNovosVinculos(salvo, alunosAnteriores);
         return ResponseEntity.ok(salvo);
     }
+    
+    @Transactional
     @DeleteMapping("/{id}") public ResponseEntity<Void> remover(@PathVariable Long id) {
         if (!repository.existsById(id)) return ResponseEntity.notFound().build();
+        mensagens.apagarHistoricoDoProjeto(id);
         repository.deleteById(id);
         return ResponseEntity.noContent().build();
     }

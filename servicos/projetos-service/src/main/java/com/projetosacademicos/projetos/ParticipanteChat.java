@@ -17,7 +17,6 @@ public class ParticipanteChat implements Principal {
     public Long getId() { return id; }
     public String getNome() { return nome; }
 
-    // Nome unico da sessao (ex.: ALUNO-20). Sem caracteres especiais, para servir em destinos /user.
     @Override
     public String getName() { return tipo.name() + "-" + id; }
 }

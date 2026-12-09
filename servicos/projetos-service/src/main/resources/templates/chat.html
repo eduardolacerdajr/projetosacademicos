@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Chat do Projetos</title>
+    <style>
+        body { font-family: sans-serif; max-width: 720px; margin: 1rem auto; padding: 0 1rem; }
+        #mensagens { border: 1px solid #ccc; height: 360px; overflow-y: auto; padding: .5rem; background: #fafafa; }
+        .msg { margin: .4rem 0; }
+        .msg .meta { font-size: .8rem; color: #666; }
+        .msg.minha { text-align: right; }
+        .msg.minha .texto { background: #dcf3dc; }
+        .texto { display: inline-block; background: #fff; border: 1px solid #ddd; border-radius: 6px;
+                 padding: .3rem .6rem; white-space: pre-wrap; word-break: break-word; text-align: left; }
+        #status { font-size: .9rem; margin: .5rem 0; }
+        #status.erro { color: #b00020; }
+        #envio { display: flex; gap: .5rem; margin-top: .5rem; }
+        #texto { flex: 1; }
+    </style>
+</head>
+<body>
+    <h1>Chat do Projeto</h1>
+
+    <label for="projeto">Projeto:</label>
+    <select id="projeto"><option value="">Carregando…</option></select>
+    <label for="participante">Quem sou eu:</label>
+    <select id="participante" disabled><option value="">Escolha um projeto</option></select>
+    <button id="entrar" type="button" disabled>Entrar</button>
+    <button id="sair" type="button" disabled>Sair</button>
+
+    <p id="status">Desconectado.</p>
+    <div id="mensagens" aria-live="polite"></div>
+
+    <div id="envio">
+        <textarea id="texto" rows="2" maxlength="2000" placeholder="Escreva uma mensagem (Enter envia, Shift+Enter quebra linha)" disabled></textarea>
+        <button id="enviar" type="button" disabled>Enviar</button>
+    </div>
+
+    <p><a th:href="@{/home}">Voltar</a></p>
+
+    <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+    <script>
+    (function () {
+        var HEADER_TIPO = 'participante-tipo';
+        var HEADER_ID = 'participante-id';
+        var LIMITE_HISTORICO = 100;
+
+        var el = function (id) { return document.getElementById(id); };
+        var selProjeto = el('projeto'), selParticipante = el('participante');
+        var btnEntrar = el('entrar'), btnSair = el('sair'), btnEnviar = el('enviar');
+        var campoTexto = el('texto'), painel = el('mensagens'), status = el('status');
+
+        var cliente = null;
+        var sessao = null;
+        var exibidas = {};
+
+        function mostrarStatus(texto, erro) {
+            status.textContent = texto;
+            status.className = erro ? 'erro' : '';
+        }
+
+        function cabecalhos(tipo, id) {
+            var h = {};
+            h[HEADER_TIPO] = tipo;
+            h[HEADER_ID] = String(id);
+            return h;
+        }
+
+        function getJson(url, headers) {
+            return fetch(url, { headers: Object.assign({ 'Accept': 'application/json' }, headers || {}) })
+                .then(function (resp) {
+                    if (!resp.ok) {
+                        var erro = new Error('HTTP ' + resp.status);
+                        erro.status = resp.status;
+                        throw erro;
+                    }
+                    return resp.json();
+                });
+        }
+
+        function opcao(valor, rotulo) {
+            var o = document.createElement('option');
+            o.value = valor;
+            o.textContent = rotulo;
+            return o;
+        }
+
+
+        function carregarProjetos() {
+            getJson('/api/v1/projetos').then(function (lista) {
+                selProjeto.innerHTML = '';
+                selProjeto.appendChild(opcao('', lista.length ? 'Selecione' : 'Nenhum projeto cadastrado'));
+                lista.forEach(function (p) { selProjeto.appendChild(opcao(p.id, p.titulo || ('Projeto ' + p.id))); });
+                var pedido = new URLSearchParams(location.search).get('projetoId');
+                if (pedido && lista.some(function (p) { return String(p.id) === pedido; })) {
+                    selProjeto.value = pedido;
+                    carregarParticipantes();
+                }
+            }).catch(function () {
+                selProjeto.innerHTML = '';
+                selProjeto.appendChild(opcao('', 'Erro ao carregar'));
+                mostrarStatus('Não foi possível carregar os projetos.', true);
+            });
+        }
+
+        function carregarParticipantes() {
+            selParticipante.innerHTML = '';
+            selParticipante.disabled = true;
+            btnEntrar.disabled = true;
+            var projetoId = selProjeto.value;
+            if (!projetoId) {
+                selParticipante.appendChild(opcao('', 'Escolha um projeto'));
+                return;
+            }
+            selParticipante.appendChild(opcao('', 'Carregando…'));
+            getJson('/api/v1/projetos/' + projetoId + '/participantes').then(function (lista) {
+                if (selProjeto.value !== projetoId) return;   // usuario trocou de projeto no meio
+                selParticipante.innerHTML = '';
+                if (!lista.length) {
+                    selParticipante.appendChild(opcao('', 'Projeto sem participantes'));
+                    return;
+                }
+                selParticipante.appendChild(opcao('', 'Selecione'));
+                lista.forEach(function (p) {
+                    var rotulo = p.nome + (p.tipo === 'PROFESSOR' ? ' (professor)' : ' (aluno)');
+                    selParticipante.appendChild(opcao(p.tipo + ':' + p.id, rotulo));
+                });
+                selParticipante.disabled = false;
+            }).catch(function (erro) {
+                selParticipante.innerHTML = '';
+                selParticipante.appendChild(opcao('', 'Indisponível'));
+                mostrarStatus(erro.status === 503
+                    ? 'Serviço de alunos ou professores fora do ar. Tente novamente.'
+                    : 'Não foi possível carregar os participantes.', true);
+            });
+        }
+
+
+        function hora(iso) {
+            var d = new Date(iso);
+            return isNaN(d) ? '' : d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+        }
+
+        function exibir(m) {
+            if (m.id == null || exibidas[m.id]) return;
+            exibidas[m.id] = true;
+            var minha = sessao && m.autorTipo === sessao.tipo && String(m.autorId) === String(sessao.id);
+            var div = document.createElement('div');
+            div.className = 'msg' + (minha ? ' minha' : '');
+            div.dataset.id = m.id;
+            var meta = document.createElement('div');
+            meta.className = 'meta';
+            meta.textContent = m.autorNome + (m.autorTipo === 'PROFESSOR' ? ' (professor)' : '') + ' · ' + hora(m.enviadaEm);
+            var texto = document.createElement('span');
+            texto.className = 'texto';
+            texto.textContent = m.texto;
+            div.appendChild(meta);
+            div.appendChild(texto);
+
+            var depois = null;
+            for (var i = 0; i < painel.children.length; i++) {
+                if (Number(painel.children[i].dataset.id) > Number(m.id)) { depois = painel.children[i]; break; }
+            }
+            var noFim = painel.scrollTop + painel.clientHeight >= painel.scrollHeight - 30;
+            painel.insertBefore(div, depois);
+            if (noFim || minha) painel.scrollTop = painel.scrollHeight;
+        }
+
+        function carregarHistorico() {
+            var s = sessao;
+            return getJson('/api/v1/projetos/' + s.projetoId + '/mensagens?limite=' + LIMITE_HISTORICO,
+                    cabecalhos(s.tipo, s.id))
+                .then(function (lista) { if (sessao === s) lista.forEach(exibir); })
+                .catch(function () { mostrarStatus('Conectado, mas o histórico não pôde ser carregado.', true); });
+        }
+
+
+        function protocoloWs() { return location.protocol === 'https:' ? 'wss://' : 'ws://'; }
+
+        function entrar() {
+            var partes = selParticipante.value.split(':');
+            if (!selProjeto.value || partes.length !== 2) return;
+            sair();
+            sessao = { projetoId: selProjeto.value, tipo: partes[0], id: partes[1] };
+            var s = sessao;
+            painel.innerHTML = '';
+            exibidas = {};
+            mostrarStatus('Conectando…');
+            alternarControles(true, false);
+
+            cliente = new StompJs.Client({
+                brokerURL: protocoloWs() + location.host + '/ws-chat',
+                connectHeaders: cabecalhos(s.tipo, s.id),
+                reconnectDelay: 5000,
+                heartbeatIncoming: 0,
+                heartbeatOutgoing: 0
+            });
+            cliente.onConnect = function () {
+                cliente.subscribe('/topic/projetos/' + s.projetoId + '/chat', function (frame) {
+                    try { exibir(JSON.parse(frame.body)); } catch (e) { /* ignora corpo invalido */ }
+                });
+                carregarHistorico().then(function () {
+                    if (sessao !== s) return;
+                    if (status.className !== 'erro') mostrarStatus('Conectado como ' + selParticipante.selectedOptions[0].textContent + '.');
+                    alternarControles(true, true);
+                    campoTexto.focus();
+                });
+            };
+            cliente.onStompError = function (frame) {
+                mostrarStatus('Conexão recusada: ' + (frame.headers.message || 'erro desconhecido'), true);
+                sair(true);
+            };
+            cliente.onWebSocketClose = function () {
+                if (cliente && sessao === s) {
+                    mostrarStatus('Conexão perdida. Tentando reconectar…', true);
+                    alternarControles(true, false);
+                }
+            };
+            cliente.activate();
+        }
+
+        function sair(manterStatus) {
+            if (cliente) {
+                var antigo = cliente;
+                cliente = null;
+                antigo.deactivate();
+            }
+            sessao = null;
+            alternarControles(false, false);
+            if (!manterStatus) mostrarStatus('Desconectado.');
+        }
+
+        function enviar() {
+            var texto = campoTexto.value.trim();
+            if (!texto || !cliente || !cliente.connected || !sessao) return;
+            cliente.publish({
+                destination: '/app/projetos/' + sessao.projetoId + '/chat',
+                body: JSON.stringify({ texto: texto })
+            });
+            campoTexto.value = '';
+            campoTexto.focus();
+        }
+
+        function alternarControles(emSessao, podeEnviar) {
+            selProjeto.disabled = emSessao;
+            selParticipante.disabled = emSessao || selParticipante.options.length < 2;
+            btnEntrar.disabled = emSessao || !selParticipante.value;
+            btnSair.disabled = !emSessao;
+            campoTexto.disabled = !podeEnviar;
+            btnEnviar.disabled = !podeEnviar;
+        }
+
+        selProjeto.addEventListener('change', carregarParticipantes);
+        selParticipante.addEventListener('change', function () { btnEntrar.disabled = !selParticipante.value; });
+        btnEntrar.addEventListener('click', entrar);
+        btnSair.addEventListener('click', function () { sair(false); });
+        btnEnviar.addEventListener('click', enviar);
+        campoTexto.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar(); }
+        });
+        window.addEventListener('beforeunload', function () { if (cliente) cliente.deactivate(); });
+
+        if (typeof StompJs === 'undefined') {
+            mostrarStatus('Não foi possível carregar o cliente STOMP (sem acesso ao CDN?).', true);
+        } else {
+            carregarProjetos();
+        }
+    })();
+    </script>
+</body>
+</html>

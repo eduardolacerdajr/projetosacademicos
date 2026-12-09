@@ -3,8 +3,15 @@ package com.projetosacademicos.projetos;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface MensagemChatRepository extends JpaRepository<MensagemChat, Long> {
-    // Da mais recente para a mais antiga; o Pageable define quantas mensagens voltam.
+
     List<MensagemChat> findByProjetoIdOrderByIdDesc(Long projetoId, Pageable pageable);
+
+    @Modifying
+    @Query("delete from MensagemChat m where m.projetoId = :projetoId")
+    int apagarHistoricoDoProjeto(@Param("projetoId") Long projetoId);
 }

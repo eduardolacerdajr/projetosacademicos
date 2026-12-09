@@ -20,8 +20,6 @@ public class ChatChannelInterceptor implements ChannelInterceptor {
     public static final String HEADER_TIPO = "participante-tipo";
     public static final String HEADER_ID = "participante-id";
 
-    // Lista fechada de destinos. Curingas (/topic/**, /topic/projetos/*/chat) nao casam com \d,
-    // e um SEND direto em /topic/... (que o broker retransmitiria) tambem nao e aceito.
     private static final Pattern DESTINO_ASSINATURA = Pattern.compile("^/topic/projetos/(\\d{1,18})/chat$");
     private static final Pattern DESTINO_ENVIO = Pattern.compile("^/app/projetos/(\\d{1,18})/chat$");
 
@@ -88,16 +86,9 @@ public class ChatChannelInterceptor implements ChannelInterceptor {
         ParticipanteChat participante = (ParticipanteChat) leitura.getUser();
         Projeto projeto = projetos.findById(Long.valueOf(casou.group(1)))
             .orElseThrow(() -> recusar(message, "Projeto nao encontrado"));
-        if (!participa(projeto, participante)) {
+        if (!projeto.participa(participante.getTipo(), participante.getId())) {
             throw recusar(message, "Participante nao pertence ao projeto");
         }
-    }
-
-    private boolean participa(Projeto projeto, ParticipanteChat participante) {
-        if (participante.getTipo() == MensagemChat.TipoAutor.PROFESSOR) {
-            return participante.getId().equals(projeto.getProfessorResponsavelId());
-        }
-        return projeto.getAlunosIds().contains(participante.getId());
     }
 
     private MessageDeliveryException recusar(Message<?> message, String motivo) {

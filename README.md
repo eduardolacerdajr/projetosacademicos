@@ -39,8 +39,9 @@ Para compilar todos os módulos pelo agregador Maven da raiz: `sh mvnw verify`.
 - Alunos: `/api/v1/alunos`, `/api/v1/alunos/{id}`, `/api/v1/alunos/matricula/{matricula}`
 - Professores: `/api/v1/professores`, `/api/v1/professores/{id}`, `/api/v1/professores/matricula/{matricula}`
 - Projetos: `/api/v1/projetos`, `/api/v1/projetos/{id}`, `/api/v1/projetos/titulo/{titulo}`, `/api/v1/projetos/professor/{id}`, `/api/v1/projetos/aluno/{id}`
-- WebSocket do serviço de projetos: `ws://localhost:8082/ws-chat` (STOMP; destinos `/app/**` e `/topic/**`)
-
+- WebSocket do serviço de projetos: `ws://localhost:8082/ws-chat` (STOMP). No CONNECT, informe os cabeçalhos `participante-tipo` (`ALUNO` ou `PROFESSOR`) e `participante-id`; assine `/topic/projetos/{id}/chat` e envie `{"texto": "..."}` para `/app/projetos/{id}/chat`. Só o professor responsável e os alunos do projeto são aceitos.
+- Chat (REST de apoio): `GET /api/v1/projetos/{id}/participantes` e `GET /api/v1/projetos/{id}/mensagens?limite=50` (este exige os mesmos cabeçalhos `participante-tipo` e `participante-id`). Ao remover um projeto, o histórico do chat é apagado junto.
+- Tela do chat: `http://localhost:8082/chat` (opcionalmente `?projetoId={id}`). O cliente STOMP é carregado do jsDelivr.
 No serviço de projetos, use `professorResponsavelId` e `alunosIds` (lista de IDs) para referenciar entidades gerenciadas pelos demais serviços. O formulário do serviço de projetos consulta os serviços de alunos e professores via HTTP para montar as opções.
 
 ## Gateway GraphQL

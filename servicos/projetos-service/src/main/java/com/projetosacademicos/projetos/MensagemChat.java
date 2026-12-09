@@ -20,7 +20,6 @@ public class MensagemChat {
     @Column(nullable = false) private Long projetoId;
     @Enumerated(EnumType.STRING) @Column(nullable = false) private TipoAutor autorTipo;
     @Column(nullable = false) private Long autorId;
-    // Copia do nome no momento do envio: o historico nao depende dos outros servicos.
     @Column(nullable = false) private String autorNome;
     @Column(nullable = false, length = TAMANHO_MAXIMO_TEXTO) private String texto;
     @Column(nullable = false) private LocalDateTime enviadaEm = LocalDateTime.now();

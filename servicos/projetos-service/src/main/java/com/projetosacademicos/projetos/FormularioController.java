@@ -38,6 +38,9 @@ public class FormularioController {
     @GetMapping({"/", "/home"})
     public String home() { return "index"; }
 
+    @GetMapping("/chat")
+    public String chat() { return "chat"; }
+
     @GetMapping("/formulario-aluno")
     public String formularioAluno() { return "formulario-aluno"; }
 

@@ -21,8 +21,6 @@ public class DiretorioParticipantes {
         this.professoresUrl = professoresUrl;
     }
 
-    // Vazio quando o servico responde 404. Se o servico nao puder ser consultado,
-    // a RestClientException sobe para quem chamou (nao confundir "nao existe" com "fora do ar").
     public Optional<ParticipanteChat> buscar(MensagemChat.TipoAutor tipo, Long id) {
         String recurso = tipo == MensagemChat.TipoAutor.ALUNO
             ? alunosUrl + "/api/v1/alunos"
