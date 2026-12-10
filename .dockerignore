@@ -1,0 +1,8 @@
+**/target/
+**/*.db
+**/*.db-journal
+.git/
+.idea/
+.vscode/
+*.iml
+test-output.txt

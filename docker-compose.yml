@@ -1,0 +1,58 @@
+# Sobe os quatro servicos:  docker compose up --build
+# Interface web:             http://localhost:8082/home   (chat em /chat)
+# GraphQL:                   http://localhost:8081/graphql
+
+x-build: &build
+  context: .
+  dockerfile: Dockerfile
+  target: runtime
+
+services:
+  alunos:
+    build:
+      <<: *build
+      args: { SERVICO: alunos-service }
+    environment:
+      ALUNOS_DATABASE_URL: jdbc:sqlite:/data/alunos.db
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-dev-secret}
+    ports: ["8083:8083"]
+    volumes: ["alunos-data:/data"]
+
+  professores:
+    build:
+      <<: *build
+      args: { SERVICO: professores-service }
+    environment:
+      PROFESSORES_DATABASE_URL: jdbc:sqlite:/data/professores.db
+    ports: ["8084:8084"]
+    volumes: ["professores-data:/data"]
+
+  projetos:
+    build:
+      <<: *build
+      args: { SERVICO: projetos-service }
+    environment:
+      PROJETOS_DATABASE_URL: jdbc:sqlite:/data/projetos.db
+      # Dentro da rede do compose, cada servico e encontrado pelo nome, nao por localhost.
+      ALUNOS_SERVICE_URL: http://alunos:8083
+      PROFESSORES_SERVICE_URL: http://professores:8084
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-dev-secret}
+    ports: ["8082:8082"]
+    volumes: ["projetos-data:/data"]
+    depends_on: [alunos, professores]
+
+  gateway:
+    build:
+      <<: *build
+      args: { SERVICO: gateway-service }
+    environment:
+      ALUNOS_SERVICE_URL: http://alunos:8083
+      PROFESSORES_SERVICE_URL: http://professores:8084
+      PROJETOS_SERVICE_URL: http://projetos:8082
+    ports: ["8081:8081"]
+    depends_on: [alunos, professores, projetos]
+
+volumes:
+  alunos-data:
+  professores-data:
+  projetos-data:
